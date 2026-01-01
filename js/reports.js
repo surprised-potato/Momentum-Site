@@ -609,7 +609,7 @@ const showNetworkDiagram = async () => {
     data.tasks.forEach((task, taskId) => {
         const predecessorNodeId = (taskId === 'PROJECT_START') ? 'PRJ_START' : taskId.replace(/-/g, '_');
 
-        task.successors.forEach(successorId => {
+        task.successors.forEach((link, successorId) => {
             const successorNodeId = (successorId === 'PROJECT_END') ? 'PRJ_END' : successorId.replace(/-/g, '_');
             
             if (data.tasks.has(taskId) && data.tasks.has(successorId)) {
@@ -1107,7 +1107,7 @@ const showRevisedNetworkDiagram = async () => {
 
     data.tasks.forEach((task, taskId) => {
         const predecessorNodeId = (taskId === 'PROJECT_START') ? 'PRJ_START' : taskId.replace(/-/g, '_');
-        task.successors.forEach(successorId => {
+        task.successors.forEach((link, successorId) => {
             const successorNodeId = (successorId === 'PROJECT_END') ? 'PRJ_END' : successorId.replace(/-/g, '_');
             if (data.tasks.has(taskId) && data.tasks.has(successorId)) {
                 mermaidSyntax += `    ${predecessorNodeId} --> ${successorNodeId};\n`;

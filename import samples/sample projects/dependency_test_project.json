@@ -1,0 +1,50 @@
+{
+  "project": {
+    "projectName": "Dependency Test Project",
+    "address": "Test Lab",
+    "clientName": "QA Dept",
+    "projectDescription": "A project to test Gantt chart and Network Diagram dependencies.",
+    "startDate": "2025-01-01",
+    "contractDuration": 30,
+    "projectStatus": "On-Going"
+  },
+  "quantities": [
+    { "id": 1, "scopeOfWork": "Task A (Start)", "quantity": 1, "unit": "lot", "category": "Phase 1", "projectId": 1 },
+    { "id": 2, "scopeOfWork": "Task B (Dep A)", "quantity": 1, "unit": "lot", "category": "Phase 1", "projectId": 1 },
+    { "id": 3, "scopeOfWork": "Task C (Dep A)", "quantity": 1, "unit": "lot", "category": "Phase 2", "projectId": 1 },
+    { "id": 4, "scopeOfWork": "Task D (Dep B & C)", "quantity": 1, "unit": "lot", "category": "Phase 2", "projectId": 1 },
+    { "id": 5, "scopeOfWork": "Task E (Dep D)", "quantity": 1, "unit": "lot", "category": "Phase 3", "projectId": 1 }
+  ],
+  "dupas": [
+    { "id": 1, "quantityId": 1, "duration": 5, "directCosts": [], "indirectCosts": { "ocm": 0, "profit": 0, "taxes": 0 } },
+    { "id": 2, "quantityId": 2, "duration": 5, "directCosts": [], "indirectCosts": { "ocm": 0, "profit": 0, "taxes": 0 } },
+    { "id": 3, "quantityId": 3, "duration": 3, "directCosts": [], "indirectCosts": { "ocm": 0, "profit": 0, "taxes": 0 } },
+    { "id": 4, "quantityId": 4, "duration": 5, "directCosts": [], "indirectCosts": { "ocm": 0, "profit": 0, "taxes": 0 } },
+    { "id": 5, "quantityId": 5, "duration": 2, "directCosts": [], "indirectCosts": { "ocm": 0, "profit": 0, "taxes": 0 } }
+  ],
+  "tasks": [
+    { "projectId": 1, "predecessorId": "PROJECT_START", "successorId": 1, "type": "FS" },
+    { "projectId": 1, "predecessorId": 1, "successorId": 2, "type": "FS" },
+    { "projectId": 1, "predecessorId": 1, "successorId": 3, "type": "FS" },
+    { "projectId": 1, "predecessorId": 2, "successorId": 4, "type": "FS" },
+    { "projectId": 1, "predecessorId": 3, "successorId": 4, "type": "FS" },
+    { "projectId": 1, "predecessorId": 4, "successorId": 5, "type": "FS" },
+    { "projectId": 1, "predecessorId": 5, "successorId": "PROJECT_END", "type": "FS" }
+  ],
+  "boq": {
+      "generatedAt": "2025-01-01T00:00:00.000Z",
+      "boqData": {
+          "Phase 1": [
+              { "quantityId": 1, "scopeOfWork": "Task A (Start)", "quantity": 1, "unit": "lot", "unitPrice": 0, "totalAmount": 0 },
+              { "quantityId": 2, "scopeOfWork": "Task B (Dep A)", "quantity": 1, "unit": "lot", "unitPrice": 0, "totalAmount": 0 }
+          ],
+          "Phase 2": [
+              { "quantityId": 3, "scopeOfWork": "Task C (Dep A)", "quantity": 1, "unit": "lot", "unitPrice": 0, "totalAmount": 0 },
+              { "quantityId": 4, "scopeOfWork": "Task D (Dep B & C)", "quantity": 1, "unit": "lot", "unitPrice": 0, "totalAmount": 0 }
+          ],
+          "Phase 3": [
+              { "quantityId": 5, "scopeOfWork": "Task E (Dep D)", "quantity": 1, "unit": "lot", "unitPrice": 0, "totalAmount": 0 }
+          ]
+      }
+  }
+}

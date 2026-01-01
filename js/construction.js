@@ -23,9 +23,17 @@ const backToTrackingSCurveProjectsBtn = document.getElementById('back-to-trackin
 // Add this entire function to the file.
 
 const getAllProjectTasks = async (projectId) => {
+    // Handle potential type mismatch for legacy projects
+    let queryIds = [projectId];
+    if (typeof projectId === 'string' && /^\d+$/.test(projectId)) {
+        queryIds.push(parseInt(projectId));
+    } else if (typeof projectId === 'number') {
+        queryIds.push(String(projectId));
+    }
+
     // 1. Get all base items
-    const quantities = await db.quantities.where({ projectId }).toArray();
-    const approvedChangeOrders = await db.changeOrders.where({ projectId, status: 'Approved' }).toArray();
+    const quantities = await db.quantities.where('projectId').anyOf(queryIds).toArray();
+    const approvedChangeOrders = await db.changeOrders.where('projectId').anyOf(queryIds).and(co => co.status === 'Approved').toArray();
     const approvedChangeOrderIds = approvedChangeOrders.map(co => co.id);
     const changeOrderItems = approvedChangeOrderIds.length > 0
         ? await db.changeOrderItems.where('changeOrderId').anyOf(approvedChangeOrderIds).toArray()
@@ -116,9 +124,17 @@ const calculateDupaTotalCost = (dupa) => {
 // 1. ADD THIS NEW, UNIFIED FUNCTION
 // This is the new "source of truth" for fetching all task types with their real-time progress.
 const getProjectTasks = async (projectId) => {
+    // Handle potential type mismatch for legacy projects
+    let queryIds = [projectId];
+    if (typeof projectId === 'string' && /^\d+$/.test(projectId)) {
+        queryIds.push(parseInt(projectId));
+    } else if (typeof projectId === 'number') {
+        queryIds.push(String(projectId));
+    }
+
     // 1. Get all base items
-    const quantities = await db.quantities.where({ projectId }).toArray();
-    const approvedChangeOrders = await db.changeOrders.where({ projectId, status: 'Approved' }).toArray();
+    const quantities = await db.quantities.where('projectId').anyOf(queryIds).toArray();
+    const approvedChangeOrders = await db.changeOrders.where('projectId').anyOf(queryIds).and(co => co.status === 'Approved').toArray();
     const approvedChangeOrderIds = approvedChangeOrders.map(co => co.id);
     const changeOrderItems = approvedChangeOrderIds.length > 0
         ? await db.changeOrderItems.where('changeOrderId').anyOf(approvedChangeOrderIds).toArray()
@@ -191,7 +207,14 @@ const getAllTasksForReport = async (projectId, isRevised = false) => {
     }
     
     // Reports also need the DUPA data, so we'll fetch that here.
-    const quantities = await db.quantities.where({ projectId }).toArray();
+    // Robust ID handling for quantities query
+    let queryIds = [projectId];
+    if (typeof projectId === 'string' && /^\d+$/.test(projectId)) {
+        queryIds.push(parseInt(projectId));
+    } else if (typeof projectId === 'number') {
+        queryIds.push(String(projectId));
+    }
+    const quantities = await db.quantities.where('projectId').anyOf(queryIds).toArray();
     const quantityIds = quantities.map(q => q.id);
     let allDupas = quantityIds.length > 0 ? await db.dupas.where('quantityId').anyOf(quantityIds).toArray() : [];
     
@@ -220,24 +243,36 @@ const getPertCpmData = async (projectId, isRevised = false) => {
     const allTasksForReport = await getAllTasksForReport(projectId, isRevised);
     const allTasks = allTasksForReport.allTasks; // This now comes from the corrected function
     const allDupas = allTasksForReport.allDupas;
-    const links = await db.tasks.where({ projectId }).toArray();
+    
+    // Robust ID handling for links query
+    let queryIds = [projectId];
+    if (typeof projectId === 'string' && /^\d+$/.test(projectId)) {
+        queryIds.push(parseInt(projectId));
+    } else if (typeof projectId === 'number') {
+        queryIds.push(String(projectId));
+    }
+    const links = await db.tasks.where('projectId').anyOf(queryIds).toArray();
 
     if (allTasks.length === 0) return null;
 
     const dupaMap = new Map();
     allDupas.forEach(d => {
         const key = d.quantityId || d.changeOrderItemId;
-        dupaMap.set(key, d);
+        const prefix = d.quantityId ? 'qty-' : 'co-';
+        dupaMap.set(`${prefix}${key}`, d);
     });
 
     const tasks = new Map(allTasks.map(t => {
-        const dupa = dupaMap.get(t.type === 'subquantity' ? t.quantityId : t.id);
+        // For subtasks, we need the DUPA of the parent quantity.
+        // For others, we use their own uniqueId.
+        const dupaKey = t.type === 'subquantity' ? `qty-${t.quantityId}` : t.uniqueId;
+        const dupa = dupaMap.get(dupaKey);
         const duration = dupa?.duration || 0;
-        return [t.uniqueId, { id: t.uniqueId, name: t.displayName, duration, es: 0, ef: 0, ls: 0, lf: 0, predecessors: new Set(), successors: new Set() }];
+        return [t.uniqueId, { id: t.uniqueId, name: t.displayName, duration, es: 0, ef: 0, ls: 0, lf: 0, predecessors: new Map(), successors: new Map() }];
     }));
 
-    tasks.set('PROJECT_START', { id: 'PROJECT_START', name: 'Start', duration: 0, es: 0, ef: 0, ls: 0, lf: 0, predecessors: new Set(), successors: new Set() });
-    tasks.set('PROJECT_END', { id: 'PROJECT_END', name: 'End', duration: 0, es: 0, ef: 0, ls: 0, lf: 0, predecessors: new Set(), successors: new Set() });
+    tasks.set('PROJECT_START', { id: 'PROJECT_START', name: 'Start', duration: 0, es: 0, ef: 0, ls: 0, lf: 0, predecessors: new Map(), successors: new Map() });
+    tasks.set('PROJECT_END', { id: 'PROJECT_END', name: 'End', duration: 0, es: 0, ef: 0, ls: 0, lf: 0, predecessors: new Map(), successors: new Map() });
 
     const subtaskParentMap = new Map();
     allTasks.forEach(task => {
@@ -255,8 +290,8 @@ const getPertCpmData = async (projectId, isRevised = false) => {
         for (const pred of predecessors) {
             for (const succ of successors) {
                 if (tasks.has(pred) && tasks.has(succ)) {
-                    tasks.get(succ).predecessors.add(pred);
-                    tasks.get(pred).successors.add(succ);
+                    tasks.get(succ).predecessors.set(pred, { type: link.type || 'FS' });
+                    tasks.get(pred).successors.set(succ, { type: link.type || 'FS' });
                 }
             }
         }
@@ -275,10 +310,27 @@ const getPertCpmData = async (projectId, isRevised = false) => {
         const currentNode = tasks.get(currentId);
         if (!currentNode) continue;
         currentNode.ef = currentNode.es + currentNode.duration;
-        currentNode.successors.forEach(succId => {
+        
+        currentNode.successors.forEach((link, succId) => {
             const succNode = tasks.get(succId);
             if (succNode) {
-                succNode.es = Math.max(succNode.es, currentNode.ef);
+                let newEs = succNode.es;
+                switch (link.type) {
+                    case 'SS': // Start-to-Start
+                        newEs = Math.max(newEs, currentNode.es);
+                        break;
+                    case 'FF': // Finish-to-Finish
+                        newEs = Math.max(newEs, currentNode.ef - succNode.duration);
+                        break;
+                    case 'SF': // Start-to-Finish
+                        newEs = Math.max(newEs, currentNode.es - succNode.duration);
+                        break;
+                    case 'FS': // Finish-to-Start
+                    default:
+                        newEs = Math.max(newEs, currentNode.ef);
+                        break;
+                }
+                succNode.es = newEs;
                 const newPredCount = queue.get(succId) - 1;
                 queue.set(succId, newPredCount);
                 if (newPredCount === 0) sortedNodes.push(succId);
@@ -293,11 +345,31 @@ const getPertCpmData = async (projectId, isRevised = false) => {
         const currentId = sortedNodes[i];
         const currentNode = tasks.get(currentId);
         if (!currentNode) continue;
-        if (currentNode.successors.size === 0) currentNode.lf = projectDuration;
+        if (currentNode.successors.size === 0) {
+            currentNode.lf = projectDuration;
+        }
         currentNode.ls = currentNode.lf - currentNode.duration;
-        currentNode.predecessors.forEach(predId => {
+        currentNode.predecessors.forEach((link, predId) => {
             const predNode = tasks.get(predId);
-            if (predNode) predNode.lf = Math.min(predNode.lf, currentNode.ls);
+            if (predNode) {
+                let newLfForPred;
+                switch (link.type) {
+                    case 'SS': // pred.ls <= succ.ls  => pred.lf <= succ.ls + pred.duration
+                        newLfForPred = currentNode.ls + predNode.duration;
+                        break;
+                    case 'FF': // pred.lf <= succ.lf
+                        newLfForPred = currentNode.lf;
+                        break;
+                    case 'SF': // pred.ls <= succ.lf => pred.lf <= succ.lf + pred.duration
+                        newLfForPred = currentNode.lf + predNode.duration;
+                        break;
+                    case 'FS': // pred.lf <= succ.ls
+                    default:
+                        newLfForPred = currentNode.ls;
+                        break;
+                }
+                predNode.lf = Math.min(predNode.lf, newLfForPred);
+            }
         });
     }
 
@@ -777,8 +849,8 @@ const showTrackingGanttChart = async (projectId, projectName) => {
         }
         
         // FIX 2: Use consistent uniqueIds for dependencies
-        const dependencies = Array.from(task.predecessors)
-            .filter(pId => typeof pId !== 'string' || !pId.startsWith('PROJECT'))
+        const dependencies = Array.from(task.predecessors.keys())
+            .filter(pId => !pId.startsWith('PROJECT'))
             .join(', ');
             
         return {

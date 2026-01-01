@@ -269,7 +269,8 @@ const importProjectData = async (data) => {
                     return {
                         projectId: newProjectId,
                         predecessorId: newPredecessorId,
-                        successorId: newSuccessorId
+                        successorId: newSuccessorId,
+                        type: t.type || 'FS'
                     };
                 }).filter(t => t.predecessorId && t.successorId);
 
@@ -456,7 +457,7 @@ function initializeProjectsModule() {
                         const oldSuccId = parseInt(String(t.successorId).split('-')[1]);
                         const predecessor = typeof t.predecessorId === 'string' && t.predecessorId.startsWith('qty-') ? `qty-${quantityIdMap.get(oldPredId)}` : (typeof t.predecessorId === 'string' && t.predecessorId.startsWith('co-') ? `co-${changeOrderItemIdMap.get(oldPredId)}` : t.predecessorId);
                         const successor = typeof t.successorId === 'string' && t.successorId.startsWith('qty-') ? `qty-${quantityIdMap.get(oldSuccId)}` : (typeof t.successorId === 'string' && t.successorId.startsWith('co-') ? `co-${changeOrderItemIdMap.get(oldSuccId)}` : t.successorId);
-                        return { projectId: newProjectId, predecessorId: predecessor, successorId: successor };
+                        return { projectId: newProjectId, predecessorId: predecessor, successorId: successor, type: t.type || 'FS' };
                     }).filter(t => t.predecessorId && t.successorId);
                     if(newTasks.length > 0) await db.tasks.bulkAdd(newTasks);
                 }
@@ -550,7 +551,12 @@ function initializeProjectsModule() {
     projectsTableBody.addEventListener('click', async (event) => {
     const target = event.target.closest('button'); // Ensure we target the button itself
     if (!target || !target.dataset.id) return;
-    const id = target.dataset.id; // Project ID is now a string (ULID)
+    let id = target.dataset.id; // Project ID is now a string (ULID)
+
+    // Handle legacy numeric IDs
+    if (/^\d+$/.test(id)) {
+        id = parseInt(id);
+    }
 
     if (target.classList.contains('summary-btn')) {
         showProjectSummary(id);

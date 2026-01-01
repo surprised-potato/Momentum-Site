@@ -1276,8 +1276,9 @@
                                         <table id="sequence-predecessors-table" style="width: 100%;">
                                             <thead>
                                                 <tr>
-                                                    <th>Task Name</th>
-                                                    <th style="width: 50px;"></th>
+                                                    <th style="width: 55%;">Task Name</th>
+                                                    <th style="width: 35%;">Type</th>
+                                                    <th style="width: 10%;"></th>
                                                 </tr>
                                             </thead>
                                             <tbody></tbody>
@@ -1290,8 +1291,9 @@
                                         <table id="sequence-successors-table" style="width: 100%;">
                                             <thead>
                                                 <tr>
-                                                    <th>Task Name</th>
-                                                    <th style="width: 50px;"></th>
+                                                    <th style="width: 55%;">Task Name</th>
+                                                    <th style="width: 35%;">Type</th>
+                                                    <th style="width: 10%;"></th>
                                                 </tr>
                                             </thead>
                                             <tbody></tbody>
@@ -1497,6 +1499,24 @@
                 </div>
                 <ul id="library-picker-list" class="list-container" style="max-height: 40vh; overflow-y: auto;">
                     </ul>
+            </div>
+        </div>
+        <div id="welcome-modal" class="modal">
+            <div class="modal-content" style="max-width: 600px; text-align: center;">
+                <h2>Welcome to Momentum! 🏗️</h2>
+                <p style="font-size: 1.1rem; margin-bottom: 1rem;">Your offline-first construction management companion.</p>
+                <p id="welcome-message" style="margin-bottom: 2rem; color: var(--grey-color); line-height: 1.5;">
+                    Momentum helps you manage projects from estimation to completion. 
+                    To help you get started, we can load sample projects for you to explore, 
+                    or you can start with a clean slate.
+                </p>
+                <div id="welcome-actions-first-time" style="display: flex; justify-content: center; gap: 1rem;">
+                    <button id="welcome-import-btn" class="btn btn-primary">Load Sample Projects</button>
+                    <button id="welcome-empty-btn" class="btn btn-secondary">Start with Empty Workspace</button>
+                </div>
+                <div id="welcome-actions-returning" style="display: none; justify-content: center; gap: 1rem;">
+                    <button id="welcome-close-btn" class="btn btn-primary">Continue to Dashboard</button>
+                </div>
             </div>
         </div>
         

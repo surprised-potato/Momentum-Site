@@ -2,8 +2,8 @@ let sequencingProjectName, sequencesOverviewTbody, unsequencedTasksList, sequenc
     sequenceModalClose, sequenceModalTitle, sequenceEditForm, editingTaskIdInput, 
     sequenceAvailableTbody, sequencePredecessorsTbody, sequenceSuccessorsTbody, sequenceSearchInput;
 
-let currentSequencePredecessors = new Set();
-let currentSequenceSuccessors = new Set();
+let currentSequencePredecessors = new Map();
+let currentSequenceSuccessors = new Map();
 let currentSequenceTasks = [];
 
 const openSequenceEditModal = () => sequenceEditModal.style.display = 'block';
@@ -34,12 +34,20 @@ const displayUnsequencedTasks = async (allTasks, allLinks) => {
 
 const displaySequencesOverview = async () => {
     let allTasks = await getAllProjectTasks(currentSequencingProjectId); 
-    const allLinks = await db.tasks.where('projectId').equals(currentSequencingProjectId).toArray();
+    
+    // Robust ID handling
+    let queryIds = [currentSequencingProjectId];
+    if (typeof currentSequencingProjectId === 'string' && /^\d+$/.test(currentSequencingProjectId)) {
+        queryIds.push(parseInt(currentSequencingProjectId));
+    } else if (typeof currentSequencingProjectId === 'number') {
+        queryIds.push(String(currentSequencingProjectId));
+    }
+    const allLinks = await db.tasks.where('projectId').anyOf(queryIds).toArray();
     const pertData = await getPertCpmData(currentSequencingProjectId, true);
 
     const taskMap = new Map(allTasks.map(t => [t.uniqueId, { ...t, predecessors: [], successors: [] }]));
-    taskMap.set('PROJECT_START', { uniqueId: 'PROJECT_START', displayName: '-- Project Start --', successors: [] });
-    taskMap.set('PROJECT_END', { uniqueId: 'PROJECT_END', displayName: '-- Project End --', predecessors: [] });
+    taskMap.set('PROJECT_START', { uniqueId: 'PROJECT_START', displayName: '-- Project Start --', successors: [], predecessors: [] });
+    taskMap.set('PROJECT_END', { uniqueId: 'PROJECT_END', displayName: '-- Project End --', predecessors: [], successors: [] });
 
     const subtaskParentMap = new Map();
 allTasks.forEach(task => {
@@ -59,8 +67,9 @@ allLinks.forEach(link => {
             const predTask = taskMap.get(predId);
             const succTask = taskMap.get(succId);
             if (predTask && succTask) {
-                succTask.predecessors.push(predTask.displayName);
-                predTask.successors.push(succTask.displayName);
+                const type = link.type || 'FS';
+                succTask.predecessors.push(`${predTask.displayName} (${type})`);
+                predTask.successors.push(`${succTask.displayName} (${type})`);
             }
         }
     }
@@ -142,11 +151,19 @@ const handleEditSequenceClick = async (taskUniqueId) => {
     currentSequencePredecessors.clear();
     currentSequenceSuccessors.clear();
 
-    const existingPredecessorLinks = await db.tasks.where({ projectId: currentSequencingProjectId, successorId: taskUniqueId }).toArray();
-    existingPredecessorLinks.forEach(link => currentSequencePredecessors.add(link.predecessorId));
+    // Robust ID handling
+    let queryIds = [currentSequencingProjectId];
+    if (typeof currentSequencingProjectId === 'string' && /^\d+$/.test(currentSequencingProjectId)) {
+        queryIds.push(parseInt(currentSequencingProjectId));
+    } else if (typeof currentSequencingProjectId === 'number') {
+        queryIds.push(String(currentSequencingProjectId));
+    }
 
-    const existingSuccessorLinks = await db.tasks.where({ projectId: currentSequencingProjectId, predecessorId: taskUniqueId }).toArray();
-    existingSuccessorLinks.forEach(link => currentSequenceSuccessors.add(link.successorId));
+    const existingPredecessorLinks = await db.tasks.where('projectId').anyOf(queryIds).and(link => link.successorId === taskUniqueId).toArray();
+    existingPredecessorLinks.forEach(link => currentSequencePredecessors.set(link.predecessorId, { type: link.type || 'FS' }));
+
+    const existingSuccessorLinks = await db.tasks.where('projectId').anyOf(queryIds).and(link => link.predecessorId === taskUniqueId).toArray();
+    existingSuccessorLinks.forEach(link => currentSequenceSuccessors.set(link.successorId, { type: link.type || 'FS' }));
 
     sequenceSearchInput.value = '';
     renderSequenceTables();
@@ -186,28 +203,39 @@ const renderSequenceTables = () => {
     }
 
     sequencePredecessorsTbody.innerHTML = '';
-    const renderAssignedRow = (tbody, id, name, type) => {
+    const renderAssignedRow = (tbody, id, name, relType, link) => { // relType is 'pred' or 'succ'
         const row = tbody.insertRow();
-        row.innerHTML = `<td>${name}</td><td style="text-align: center;"><button type="button" class="btn btn-sm btn-danger remove-${type}-btn" data-id="${id}">X</button></td>`;
+        const linkType = link ? link.type : 'FS';
+        row.innerHTML = `
+            <td>${name}</td>
+            <td>
+                <select class="btn btn-sm btn-secondary dep-type-select" data-id="${id}" data-rel="${relType}">
+                    <option value="FS" ${linkType === 'FS' ? 'selected' : ''}>Finish-Start</option>
+                    <option value="SS" ${linkType === 'SS' ? 'selected' : ''}>Start-Start</option>
+                    <option value="FF" ${linkType === 'FF' ? 'selected' : ''}>Finish-Finish</option>
+                    <option value="SF" ${linkType === 'SF' ? 'selected' : ''}>Start-Finish</option>
+                </select>
+            </td>
+            <td style="text-align: center;"><button type="button" class="btn btn-sm btn-danger remove-${relType}-btn" data-id="${id}">X</button></td>`;
     };
 
     if (currentSequencePredecessors.has('PROJECT_START')) {
-        renderAssignedRow(sequencePredecessorsTbody, 'PROJECT_START', '-- Project Start --', 'pred');
+        renderAssignedRow(sequencePredecessorsTbody, 'PROJECT_START', '-- Project Start --', 'pred', currentSequencePredecessors.get('PROJECT_START'));
     }
     currentSequenceTasks.forEach(task => {
         if (currentSequencePredecessors.has(task.uniqueId)) {
-            renderAssignedRow(sequencePredecessorsTbody, task.uniqueId, task.displayName, 'pred');
+            renderAssignedRow(sequencePredecessorsTbody, task.uniqueId, task.displayName, 'pred', currentSequencePredecessors.get(task.uniqueId));
         }
     });
 
     sequenceSuccessorsTbody.innerHTML = '';
     currentSequenceTasks.forEach(task => {
         if (currentSequenceSuccessors.has(task.uniqueId)) {
-            renderAssignedRow(sequenceSuccessorsTbody, task.uniqueId, task.displayName, 'succ');
+            renderAssignedRow(sequenceSuccessorsTbody, task.uniqueId, task.displayName, 'succ', currentSequenceSuccessors.get(task.uniqueId));
         }
     });
     if (currentSequenceSuccessors.has('PROJECT_END')) {
-        renderAssignedRow(sequenceSuccessorsTbody, 'PROJECT_END', '-- Project End --', 'succ');
+        renderAssignedRow(sequenceSuccessorsTbody, 'PROJECT_END', '-- Project End --', 'succ', currentSequenceSuccessors.get('PROJECT_END'));
     }
 };
 
@@ -258,10 +286,10 @@ function initializeSequencingModule() {
     sequenceEditForm.addEventListener('click', (e) => {
         const target = e.target;
         if (target.classList.contains('add-pred-btn')) {
-            currentSequencePredecessors.add(target.dataset.id);
+            currentSequencePredecessors.set(target.dataset.id, { type: 'FS' });
             renderSequenceTables();
         } else if (target.classList.contains('add-succ-btn')) {
-            currentSequenceSuccessors.add(target.dataset.id);
+            currentSequenceSuccessors.set(target.dataset.id, { type: 'FS' });
             renderSequenceTables();
         } else if (target.classList.contains('remove-pred-btn')) {
             currentSequencePredecessors.delete(target.dataset.id);
@@ -272,6 +300,24 @@ function initializeSequencingModule() {
         }
     });
 
+    sequenceEditForm.addEventListener('change', (e) => {
+        const target = e.target;
+        if (target.classList.contains('dep-type-select')) {
+            const id = target.dataset.id;
+            const relType = target.dataset.rel;
+            const newType = target.value;
+            if (relType === 'pred') {
+                if (currentSequencePredecessors.has(id)) {
+                    currentSequencePredecessors.get(id).type = newType;
+                }
+            } else if (relType === 'succ') {
+                if (currentSequenceSuccessors.has(id)) {
+                    currentSequenceSuccessors.get(id).type = newType;
+                }
+            }
+        }
+    });
+
     sequenceSearchInput.addEventListener('input', renderSequenceTables);
 
     sequenceEditForm.addEventListener('submit', async (e) => {
@@ -279,16 +325,24 @@ function initializeSequencingModule() {
         const currentTaskId = editingTaskIdInput.value;
         if (!currentTaskId) return;
 
-        const newPredecessorIds = currentSequencePredecessors;
-        const newSuccessorIds = currentSequenceSuccessors;
+        const newPredecessors = currentSequencePredecessors;
+        const newSuccessors = currentSequenceSuccessors;
+
+        // Robust ID handling
+        let queryIds = [currentSequencingProjectId];
+        if (typeof currentSequencingProjectId === 'string' && /^\d+$/.test(currentSequencingProjectId)) {
+            queryIds.push(parseInt(currentSequencingProjectId));
+        } else if (typeof currentSequencingProjectId === 'number') {
+            queryIds.push(String(currentSequencingProjectId));
+        }
 
         await db.transaction('rw', db.tasks, async () => {
-            await db.tasks.where({ successorId: currentTaskId, projectId: currentSequencingProjectId }).delete();
-            await db.tasks.where({ predecessorId: currentTaskId, projectId: currentSequencingProjectId }).delete();
+            await db.tasks.where('projectId').anyOf(queryIds).and(link => link.successorId === currentTaskId).delete();
+            await db.tasks.where('projectId').anyOf(queryIds).and(link => link.predecessorId === currentTaskId).delete();
 
             const linksToAdd = [];
-            newPredecessorIds.forEach(id => linksToAdd.push({ projectId: currentSequencingProjectId, predecessorId: id, successorId: currentTaskId }));
-            newSuccessorIds.forEach(id => linksToAdd.push({ projectId: currentSequencingProjectId, predecessorId: currentTaskId, successorId: id }));
+            newPredecessors.forEach((link, id) => linksToAdd.push({ projectId: currentSequencingProjectId, predecessorId: id, successorId: currentTaskId, type: link.type || 'FS' }));
+            newSuccessors.forEach((link, id) => linksToAdd.push({ projectId: currentSequencingProjectId, predecessorId: currentTaskId, successorId: id, type: link.type || 'FS' }));
             
             if (linksToAdd.length > 0) await db.tasks.bulkAdd(linksToAdd);
         });

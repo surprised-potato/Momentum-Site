@@ -242,4 +242,15 @@ db.version(20).stores({
 db.version(21).stores({
     projects: 'id, projectName' // From ++id to string ULID
 });
+
+db.version(22).stores({
+    tasks: '++id, projectId, predecessorId, successorId, type'
+}).upgrade(tx => {
+    // Add default 'FS' (Finish-to-Start) type to existing links that don't have a type
+    return tx.table('tasks').toCollection().modify(task => {
+        if (task.predecessorId && task.successorId && !task.type) {
+            task.type = 'FS';
+        }
+    });
+});
 // --- End of db.js ---

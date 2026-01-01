@@ -32,15 +32,9 @@ function generateULID() {
     return ulid;
 }
 
-const populateInitialDataIfNeeded = async () => {
+const loadSampleData = async () => {
     try {
-        const projectCount = await db.projects.count();
-        if (projectCount > 0) {
-            return;
-        }
-
-        console.log('First-time setup: Populating database with sample data...');
-
+        console.log('Populating database with sample data...');
         // Fetch both library files concurrently
         const [libResponse1, libResponse2] = await Promise.all([
             fetch('import samples/Sample Libraries/comprehensive_library.json'),
@@ -85,12 +79,52 @@ const populateInitialDataIfNeeded = async () => {
         await importProjectData(projectData3);
         await importProjectData(projectData4);
 
+        localStorage.setItem('momentum-setup-complete', 'true');
         alert('Welcome! Four sample projects and an expanded library have been loaded.');
         window.location.reload();
 
     } catch (error) {
         console.error("Failed to populate initial database:", error);
         alert("There was an error loading the initial sample data.");
+    }
+};
+
+const showWelcomeModal = async () => {
+    const modal = document.getElementById('welcome-modal');
+    if (!modal) return;
+
+    const setupComplete = localStorage.getItem('momentum-setup-complete');
+    const firstTimeActions = document.getElementById('welcome-actions-first-time');
+    const returningActions = document.getElementById('welcome-actions-returning');
+    const welcomeMessage = document.getElementById('welcome-message');
+
+    modal.style.display = 'block';
+
+    if (!setupComplete) {
+        // First time setup
+        if (firstTimeActions) firstTimeActions.style.display = 'flex';
+        if (returningActions) returningActions.style.display = 'none';
+        if (welcomeMessage) welcomeMessage.textContent = "Momentum helps you manage projects from estimation to completion. To help you get started, we can load sample projects for you to explore, or you can start with a clean slate.";
+
+        document.getElementById('welcome-import-btn').onclick = async function() {
+            this.disabled = true;
+            this.textContent = 'Loading...';
+            await loadSampleData();
+        };
+
+        document.getElementById('welcome-empty-btn').onclick = () => {
+            localStorage.setItem('momentum-setup-complete', 'true');
+            modal.style.display = 'none';
+        };
+    } else {
+        // Returning user
+        if (firstTimeActions) firstTimeActions.style.display = 'none';
+        if (returningActions) returningActions.style.display = 'flex';
+        if (welcomeMessage) welcomeMessage.textContent = "Welcome back to your project dashboard. Ready to build something great?";
+
+        document.getElementById('welcome-close-btn').onclick = () => {
+            modal.style.display = 'none';
+        };
     }
 };
 
@@ -143,7 +177,7 @@ window.addEventListener('load', () => {
     db.open().then(async () => {
         console.log("Database opened successfully.");
         loadAndApplyTheme(); 
-        await populateInitialDataIfNeeded();
+        await showWelcomeModal();
         const isDarkMode = document.body.classList.contains('dark-theme');
         mermaid.initialize({ 
             startOnLoad: false,

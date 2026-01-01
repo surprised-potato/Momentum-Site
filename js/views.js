@@ -389,10 +389,15 @@ function initializeViewsModule() {
         const target = e.target.closest('.hub-buttons button');
         if (!target) return;
 
-        const projectId = parseInt(target.dataset.id);
+        let projectId = target.dataset.id;
         const projectName = target.dataset.name;
 
         if (!projectId || !projectName) return;
+
+        // Handle legacy numeric IDs
+        if (/^\d+$/.test(projectId)) {
+            projectId = parseInt(projectId);
+        }
 
         switch (target.id) {
             case 'hub-btn-takeoff':

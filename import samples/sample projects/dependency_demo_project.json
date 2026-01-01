@@ -1,0 +1,52 @@
+{
+  "project": {
+    "projectName": "Dependency Showcase",
+    "address": "Virtual Site",
+    "clientName": "Test User",
+    "projectDescription": "Demonstrates FS, SS, FF, and SF dependency types.",
+    "startDate": "2025-01-01",
+    "contractDuration": 60
+  },
+  "quantities": [
+    { "id": 1, "scopeOfWork": "Task A (Start)", "quantity": 1, "unit": "lot", "category": "Phase 1" },
+    { "id": 2, "scopeOfWork": "Task B (FS after A)", "quantity": 1, "unit": "lot", "category": "Phase 1" },
+    { "id": 3, "scopeOfWork": "Task C (SS with B)", "quantity": 1, "unit": "lot", "category": "Phase 2" },
+    { "id": 4, "scopeOfWork": "Task D (FF with C)", "quantity": 1, "unit": "lot", "category": "Phase 2" },
+    { "id": 5, "scopeOfWork": "Task E (SF with D)", "quantity": 1, "unit": "lot", "category": "Phase 3" },
+    { "id": 6, "scopeOfWork": "Task F (End)", "quantity": 1, "unit": "lot", "category": "Phase 3" }
+  ],
+  "dupas": [
+    { "id": 1, "quantityId": 1, "duration": 5, "directCosts": [{"type": "labor", "laborType": "L", "mandays": 5, "rate": 100}], "indirectCosts": {"ocm":0,"profit":0,"taxes":0} },
+    { "id": 2, "quantityId": 2, "duration": 5, "directCosts": [{"type": "labor", "laborType": "L", "mandays": 5, "rate": 100}], "indirectCosts": {"ocm":0,"profit":0,"taxes":0} },
+    { "id": 3, "quantityId": 3, "duration": 10, "directCosts": [{"type": "labor", "laborType": "L", "mandays": 10, "rate": 100}], "indirectCosts": {"ocm":0,"profit":0,"taxes":0} },
+    { "id": 4, "quantityId": 4, "duration": 5, "directCosts": [{"type": "labor", "laborType": "L", "mandays": 5, "rate": 100}], "indirectCosts": {"ocm":0,"profit":0,"taxes":0} },
+    { "id": 5, "quantityId": 5, "duration": 5, "directCosts": [{"type": "labor", "laborType": "L", "mandays": 5, "rate": 100}], "indirectCosts": {"ocm":0,"profit":0,"taxes":0} },
+    { "id": 6, "quantityId": 6, "duration": 5, "directCosts": [{"type": "labor", "laborType": "L", "mandays": 5, "rate": 100}], "indirectCosts": {"ocm":0,"profit":0,"taxes":0} }
+  ],
+  "tasks": [
+    { "predecessorId": "PROJECT_START", "successorId": 1, "type": "FS" },
+    { "predecessorId": 1, "successorId": 2, "type": "FS" },
+    { "predecessorId": 2, "successorId": 3, "type": "SS" },
+    { "predecessorId": 3, "successorId": 4, "type": "FF" },
+    { "predecessorId": 4, "successorId": 5, "type": "SF" },
+    { "predecessorId": 5, "successorId": 6, "type": "FS" },
+    { "predecessorId": 6, "successorId": "PROJECT_END", "type": "FS" }
+  ],
+  "boq": {
+      "generatedAt": "2025-01-01T00:00:00.000Z",
+      "boqData": {
+          "Phase 1": [
+              { "quantityId": 1, "scopeOfWork": "Task A (Start)", "quantity": 1, "unit": "lot", "unitPrice": 500, "totalAmount": 500 },
+              { "quantityId": 2, "scopeOfWork": "Task B (FS after A)", "quantity": 1, "unit": "lot", "unitPrice": 500, "totalAmount": 500 }
+          ],
+          "Phase 2": [
+              { "quantityId": 3, "scopeOfWork": "Task C (SS with B)", "quantity": 1, "unit": "lot", "unitPrice": 1000, "totalAmount": 1000 },
+              { "quantityId": 4, "scopeOfWork": "Task D (FF with C)", "quantity": 1, "unit": "lot", "unitPrice": 500, "totalAmount": 500 }
+          ],
+          "Phase 3": [
+              { "quantityId": 5, "scopeOfWork": "Task E (SF with D)", "quantity": 1, "unit": "lot", "unitPrice": 500, "totalAmount": 500 },
+              { "quantityId": 6, "scopeOfWork": "Task F (End)", "quantity": 1, "unit": "lot", "unitPrice": 500, "totalAmount": 500 }
+          ]
+      }
+  }
+}

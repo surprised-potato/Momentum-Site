@@ -1,6 +1,10 @@
 let sequencingProjectName, sequencesOverviewTbody, unsequencedTasksList, sequenceEditModal, 
     sequenceModalClose, sequenceModalTitle, sequenceEditForm, editingTaskIdInput, 
-    modalPredecessorsSelect, modalSuccessorsSelect;
+    sequenceAvailableTbody, sequencePredecessorsTbody, sequenceSuccessorsTbody, sequenceSearchInput;
+
+let currentSequencePredecessors = new Set();
+let currentSequenceSuccessors = new Set();
+let currentSequenceTasks = [];
 
 const openSequenceEditModal = () => sequenceEditModal.style.display = 'block';
 const closeSequenceEditModal = () => sequenceEditModal.style.display = 'none';
@@ -128,34 +132,83 @@ allLinks.forEach(link => {
 };
 
 const handleEditSequenceClick = async (taskUniqueId) => {
-    const allTasks = await getAllProjectTasks(currentSequencingProjectId);
-    const currentTask = allTasks.find(t => t.uniqueId === taskUniqueId);
+    currentSequenceTasks = await getAllProjectTasks(currentSequencingProjectId);
+    const currentTask = currentSequenceTasks.find(t => t.uniqueId === taskUniqueId);
     if (!currentTask) return;
 
     sequenceModalTitle.textContent = `Edit Sequence for: ${currentTask.displayName}`;
     editingTaskIdInput.value = taskUniqueId;
     
-    const otherTasks = allTasks.filter(t => t.uniqueId !== taskUniqueId);
-    modalPredecessorsSelect.innerHTML = `<option value="PROJECT_START">-- Project Start --</option>`;
-    modalSuccessorsSelect.innerHTML = `<option value="PROJECT_END">-- Project End --</option>`;
-    otherTasks.forEach(t => {
-        modalPredecessorsSelect.innerHTML += `<option value="${t.uniqueId}">${t.displayName}</option>`;
-        modalSuccessorsSelect.innerHTML += `<option value="${t.uniqueId}">${t.displayName}</option>`;
-    });
+    currentSequencePredecessors.clear();
+    currentSequenceSuccessors.clear();
 
     const existingPredecessorLinks = await db.tasks.where({ projectId: currentSequencingProjectId, successorId: taskUniqueId }).toArray();
-    const existingPredecessorIds = existingPredecessorLinks.map(link => link.predecessorId);
-    Array.from(modalPredecessorsSelect.options).forEach(opt => {
-        opt.selected = existingPredecessorIds.includes(opt.value);
-    });
+    existingPredecessorLinks.forEach(link => currentSequencePredecessors.add(link.predecessorId));
 
     const existingSuccessorLinks = await db.tasks.where({ projectId: currentSequencingProjectId, predecessorId: taskUniqueId }).toArray();
-    const existingSuccessorIds = existingSuccessorLinks.map(link => link.successorId);
-    Array.from(modalSuccessorsSelect.options).forEach(opt => {
-        opt.selected = existingSuccessorIds.includes(opt.value);
+    existingSuccessorLinks.forEach(link => currentSequenceSuccessors.add(link.successorId));
+
+    sequenceSearchInput.value = '';
+    renderSequenceTables();
+    openSequenceEditModal();
+};
+
+const renderSequenceTables = () => {
+    const editingTaskId = editingTaskIdInput.value;
+    const filter = sequenceSearchInput.value.toLowerCase();
+
+    sequenceAvailableTbody.innerHTML = '';
+    
+    const addAvailableRow = (id, name, allowPred, allowSucc) => {
+        if (name.toLowerCase().includes(filter)) {
+            const row = sequenceAvailableTbody.insertRow();
+            let buttons = '';
+            if (allowPred) buttons += `<button type="button" class="btn btn-sm btn-secondary add-pred-btn" data-id="${id}" style="margin-right:5px;">+ Pred</button>`;
+            if (allowSucc) buttons += `<button type="button" class="btn btn-sm btn-secondary add-succ-btn" data-id="${id}">+ Succ</button>`;
+            
+            row.innerHTML = `<td>${name}</td><td style="text-align: center;">${buttons}</td>`;
+        }
+    };
+
+    if (!currentSequencePredecessors.has('PROJECT_START')) {
+        addAvailableRow('PROJECT_START', '-- Project Start --', true, false);
+    }
+
+    currentSequenceTasks.forEach(task => {
+        if (task.uniqueId === editingTaskId) return;
+        if (currentSequencePredecessors.has(task.uniqueId)) return;
+        if (currentSequenceSuccessors.has(task.uniqueId)) return;
+        addAvailableRow(task.uniqueId, task.displayName, true, true);
     });
 
-    openSequenceEditModal();
+    if (!currentSequenceSuccessors.has('PROJECT_END')) {
+        addAvailableRow('PROJECT_END', '-- Project End --', false, true);
+    }
+
+    sequencePredecessorsTbody.innerHTML = '';
+    const renderAssignedRow = (tbody, id, name, type) => {
+        const row = tbody.insertRow();
+        row.innerHTML = `<td>${name}</td><td style="text-align: center;"><button type="button" class="btn btn-sm btn-danger remove-${type}-btn" data-id="${id}">X</button></td>`;
+    };
+
+    if (currentSequencePredecessors.has('PROJECT_START')) {
+        renderAssignedRow(sequencePredecessorsTbody, 'PROJECT_START', '-- Project Start --', 'pred');
+    }
+    currentSequenceTasks.forEach(task => {
+        if (currentSequencePredecessors.has(task.uniqueId)) {
+            renderAssignedRow(sequencePredecessorsTbody, task.uniqueId, task.displayName, 'pred');
+        }
+    });
+
+    sequenceSuccessorsTbody.innerHTML = '';
+    currentSequenceTasks.forEach(task => {
+        if (currentSequenceSuccessors.has(task.uniqueId)) {
+            renderAssignedRow(sequenceSuccessorsTbody, task.uniqueId, task.displayName, 'succ');
+        }
+    });
+    if (currentSequenceSuccessors.has('PROJECT_END')) {
+        renderAssignedRow(sequenceSuccessorsTbody, 'PROJECT_END', '-- Project End --', 'succ');
+    }
 };
 
 const showSequencesForProject = async (projectId, projectName) => {
@@ -175,8 +228,10 @@ function initializeSequencingModule() {
     sequenceModalTitle = document.getElementById('sequence-modal-title');
     sequenceEditForm = document.getElementById('sequence-edit-form');
     editingTaskIdInput = document.getElementById('editingTaskId');
-    modalPredecessorsSelect = document.getElementById('modal-predecessors-multiselect');
-    modalSuccessorsSelect = document.getElementById('modal-successors-multiselect');
+    sequenceAvailableTbody = document.getElementById('sequence-available-tasks-table').querySelector('tbody');
+    sequencePredecessorsTbody = document.getElementById('sequence-predecessors-table').querySelector('tbody');
+    sequenceSuccessorsTbody = document.getElementById('sequence-successors-table').querySelector('tbody');
+    sequenceSearchInput = document.getElementById('sequence-search-task');
 
     sequencesOverviewTbody.addEventListener('click', (e) => {
         const button = e.target.closest('.edit-sequence-btn');
@@ -200,13 +255,32 @@ function initializeSequencingModule() {
 
     sequenceModalClose.addEventListener('click', closeSequenceEditModal);
 
+    sequenceEditForm.addEventListener('click', (e) => {
+        const target = e.target;
+        if (target.classList.contains('add-pred-btn')) {
+            currentSequencePredecessors.add(target.dataset.id);
+            renderSequenceTables();
+        } else if (target.classList.contains('add-succ-btn')) {
+            currentSequenceSuccessors.add(target.dataset.id);
+            renderSequenceTables();
+        } else if (target.classList.contains('remove-pred-btn')) {
+            currentSequencePredecessors.delete(target.dataset.id);
+            renderSequenceTables();
+        } else if (target.classList.contains('remove-succ-btn')) {
+            currentSequenceSuccessors.delete(target.dataset.id);
+            renderSequenceTables();
+        }
+    });
+
+    sequenceSearchInput.addEventListener('input', renderSequenceTables);
+
     sequenceEditForm.addEventListener('submit', async (e) => {
         e.preventDefault();
         const currentTaskId = editingTaskIdInput.value;
         if (!currentTaskId) return;
 
-        const newPredecessorIds = new Set(Array.from(modalPredecessorsSelect.selectedOptions, opt => opt.value));
-        const newSuccessorIds = new Set(Array.from(modalSuccessorsSelect.selectedOptions, opt => opt.value));
+        const newPredecessorIds = currentSequencePredecessors;
+        const newSuccessorIds = currentSequenceSuccessors;
 
         await db.transaction('rw', db.tasks, async () => {
             await db.tasks.where({ successorId: currentTaskId, projectId: currentSequencingProjectId }).delete();

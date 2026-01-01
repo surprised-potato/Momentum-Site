@@ -1262,25 +1262,63 @@
             </div>
         </div>
         <div id="sequence-edit-modal" class="modal">
-            <div class="modal-content">
+            <div class="modal-content" style="max-width: 900px;">
                 <span class="close-button sequence-modal-close">&times;</span>
                 <h2 id="sequence-modal-title">Edit Sequence</h2>
                 <form id="sequence-edit-form">
                     <input type="hidden" id="editingTaskId">
                     <div class="sequencing-section">
-                        <p>Select one or more tasks that must happen <strong>before</strong> or <strong>after</strong> this task.</p>
-                        <p>Use ctrl+click to select multiple tasks.</p>
-                        <div class="sequence-links-grid">
+                        <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 1.5rem;">
                             <div>
-                                <label for="modal-predecessors-multiselect">Precedents (come before)</label>
-                                <select id="modal-predecessors-multiselect" multiple></select>
+                                <div style="margin-bottom: 1rem;">
+                                    <h4>Assigned Predecessors</h4>
+                                    <div class="table-container" style="max-height: 200px; overflow-y: auto;">
+                                        <table id="sequence-predecessors-table" style="width: 100%;">
+                                            <thead>
+                                                <tr>
+                                                    <th>Task Name</th>
+                                                    <th style="width: 50px;"></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody></tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                                <div>
+                                    <h4>Assigned Successors</h4>
+                                    <div class="table-container" style="max-height: 200px; overflow-y: auto;">
+                                        <table id="sequence-successors-table" style="width: 100%;">
+                                            <thead>
+                                                <tr>
+                                                    <th>Task Name</th>
+                                                    <th style="width: 50px;"></th>
+                                                </tr>
+                                            </thead>
+                                            <tbody></tbody>
+                                        </table>
+                                    </div>
+                                </div>
                             </div>
                             <div>
-                                <label for="modal-successors-multiselect">Successors (come after)</label>
-                                <select id="modal-successors-multiselect" multiple></select>
+                                <h4>Available Tasks</h4>
+                                <input type="text" id="sequence-search-task" placeholder="Search tasks..." style="width: 100%; padding: 8px; margin-bottom: 5px; border: 1px solid #ccc; border-radius: 4px;">
+                                <div class="table-container" style="max-height: 450px; overflow-y: auto;">
+                                    <table id="sequence-available-tasks-table" style="width: 100%;">
+                                        <thead>
+                                            <tr>
+                                                <th>Task Name</th>
+                                                <th style="width: 180px; text-align: center;">Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody></tbody>
+                                    </table>
+                                </div>
                             </div>
                         </div>
-                        <button type="submit" class="btn btn-primary">Save Links</button>
+                        
+                        <div style="margin-top: 1.5rem; text-align: right;">
+                            <button type="submit" class="btn btn-primary">Save Links</button>
+                        </div>
                     </div>
                 </form>
             </div>
